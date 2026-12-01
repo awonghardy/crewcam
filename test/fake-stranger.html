@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fake stranger</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin:0; font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; background:transparent; color: CanvasText; }
+  .row { display:grid; grid-template-columns: 1fr 1fr; gap:8px; }
+  video, canvas { width:100%; aspect-ratio:16/9; background:#000; border-radius:10px; display:block; }
+  h3 { font-size:12px; margin:8px 2px 4px; opacity:.7; font-weight:600; }
+  pre { font: 11px/1.5 ui-monospace, Menlo, Consolas, monospace; margin:6px 2px; opacity:.75; white-space:pre-wrap; }
+</style>
+</head>
+<body>
+<!--
+  The "stranger". Receives whatever the mock Ome.tv page sends (that's what a
+  real stranger would see) and sends back a synthetic camera (coloured card
+  with a moving dot) and a pulsing test tone, so guests have something to see
+  and hear in their return feed. Uses the REAL RTCPeerConnection.
+-->
+<h3>What the stranger SEES (your outgoing camera)</h3>
+<video id="seen" autoplay playsinline muted></video>
+<pre id="seenInfo">waiting…</pre>
+<h3>What the stranger SENDS (synthetic camera + tone)</h3>
+<canvas id="cam" width="640" height="360"></canvas>
+<script>
+(() => {
+  'use strict';
+  const seen = document.getElementById('seen');
+  const cam = document.getElementById('cam');
+  const g = cam.getContext('2d');
+  let pc = null, chat = 0, frames = 0, lastFrames = 0, fps = 0, strangerNo = 0;
+
+  // synthetic camera
+  const hue = () => (strangerNo * 67) % 360;
+  function draw(t) {
+    g.fillStyle = `hsl(${hue()} 60% 35%)`; g.fillRect(0, 0, 640, 360);
+    g.fillStyle = '#fff'; g.font = '700 44px system-ui, sans-serif'; g.textAlign = 'center';
+    g.fillText('STRANGER #' + strangerNo, 320, 170);
+    g.font = '500 18px system-ui, sans-serif'; g.fillText(new Date().toLocaleTimeString(), 320, 210);
+    g.beginPath(); g.arc(320 + Math.sin(t / 500) * 240, 290, 18, 0, 7); g.fill();
+  }
+  setInterval(() => draw(performance.now()), 33);
+  const camStream = cam.captureStream(30);
+
+  // pulsing tone
+  let toneTrack = null;
+  try {
+    const ac = new AudioContext();
+    const osc = ac.createOscillator(); osc.frequency.value = 440;
+    const amp = ac.createGain(); amp.gain.value = 0;
+    const dst = ac.createMediaStreamDestination();
+    osc.connect(amp).connect(dst); osc.start();
+    setInterval(() => { const t = ac.currentTime; amp.gain.setValueAtTime(0.2, t); amp.gain.setValueAtTime(0, t + 0.15); }, 1000);
+    toneTrack = dst.stream.getAudioTracks()[0];
+    document.addEventListener('pointerdown', () => ac.resume(), { once: true });
+  } catch (_) {}
+
+  const out = new MediaStream([camStream.getVideoTracks()[0], toneTrack].filter(Boolean));
+  const parentOrigin = '*'; // works from http:// and file:// alike (test page, nothing secret)
+  const reply = (m) => parent.postMessage({ mock: true, chat, ...m }, parentOrigin);
+
+  window.addEventListener('message', async (e) => {
+    if (e.source !== parent || !e.data || !e.data.mock) return;
+    const m = e.data;
+    if (m.reset) {
+      if (pc) pc.close();
+      chat = m.chat; strangerNo++;
+      pc = new RTCPeerConnection();
+      out.getTracks().forEach((t) => pc.addTrack(t, out));
+      pc.onicecandidate = (ev) => ev.candidate && reply({ candidate: ev.candidate.toJSON() });
+      pc.ontrack = (ev) => { seen.srcObject = ev.streams[0] || new MediaStream([ev.track]); };
+    }
+    if (m.chat !== chat || !pc) return;
+    if (m.offer) {
+      await pc.setRemoteDescription(m.offer);
+      const a = await pc.createAnswer();
+      await pc.setLocalDescription(a);
+      reply({ answer: { type: a.type, sdp: a.sdp } });
+    }
+    if (m.candidate) await pc.addIceCandidate(m.candidate).catch(() => {});
+    if (m.hangup) { pc.close(); pc = null; seen.srcObject = null; }
+  });
+
+  // frame counter on what we receive
+  const onFrame = () => { frames++; seen.requestVideoFrameCallback(onFrame); };
+  seen.requestVideoFrameCallback(onFrame);
+  setInterval(() => {
+    fps = frames - lastFrames; lastFrames = frames;
+    document.getElementById('seenInfo').textContent =
+      `stranger #${strangerNo} · receiving ${seen.videoWidth}x${seen.videoHeight} @ ${fps} fps · ` +
+      `audio tracks: ${seen.srcObject ? seen.srcObject.getAudioTracks().length : 0} · pc: ${pc ? pc.connectionState : '—'}`;
+  }, 1000);
+
+  /** For automated tests: a snapshot of what the stranger sees. */
+  window.strangerView = () => {
+    const c = document.createElement('canvas');
+    c.width = 160; c.height = 90;
+    const x = c.getContext('2d');
+    if (seen.videoWidth) x.drawImage(seen, 0, 0, 160, 90);
+    const px = x.getImageData(0, 0, 160, 90).data;
+    let sum = 0;
+    for (let i = 0; i < px.length; i += 4) sum += px[i] + px[i + 1] + px[i + 2];
+    return {
+      strangerNo, fps, width: seen.videoWidth, height: seen.videoHeight,
+      pcState: pc ? pc.connectionState : null, brightness: sum / (px.length / 4) / 3,
+      thumb: c.toDataURL('image/jpeg', 0.6)
+    };
+  };
+})();
+</script>
+</body>
+</html>

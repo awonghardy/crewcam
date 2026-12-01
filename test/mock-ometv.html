@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mock Ome.tv — CrewCam test page</title>
+<!--
+  A stand-in for Ome.tv that behaves the way CrewCam cares about:
+    • calls navigator.mediaDevices.getUserMedia() and shows the local preview
+    • sends that stream over an RTCPeerConnection to a "stranger"
+    • "Next" closes the connection, STOPS its tracks, calls getUserMedia again
+      and reconnects — exactly the pattern that breaks naive camera hijacks.
+  The stranger lives in an iframe (fake-stranger.html). The CrewCam content
+  script is not injected there, so it uses a genuine, unpatched
+  RTCPeerConnection, just like a real remote person.
+-->
+<style>
+  :root { color-scheme: light dark; --bg:#f5f5f7; --card:#fff; --fg:#1d1d1f; --muted:#6e6e73; --accent:#0a84ff; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#000; --card:#1c1c1e; --fg:#f5f5f7; --muted:#98989d; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 15px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif; background:var(--bg); color:var(--fg); }
+  header { display:flex; align-items:center; gap:12px; padding:14px 20px; }
+  header h1 { font-size:18px; margin:0; font-weight:700; }
+  header .tag { font-size:12px; color:var(--muted); border:1px solid currentColor; border-radius:6px; padding:1px 6px; }
+  main { display:grid; grid-template-columns: 1fr 1fr; gap:16px; padding:0 20px 20px; }
+  @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+  .card { background:var(--card); border-radius:16px; padding:12px; box-shadow:0 1px 3px rgba(0,0,0,.08); }
+  .card h2 { font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin:2px 4px 10px; }
+  video, iframe { width:100%; aspect-ratio:16/9; background:#000; border-radius:10px; display:block; border:0; }
+  iframe { aspect-ratio: auto; height: 420px; }
+  .bar { display:flex; gap:8px; padding:0 20px 14px; flex-wrap:wrap; }
+  button { font:inherit; font-weight:600; border:0; border-radius:10px; padding:9px 18px; background:var(--accent); color:#fff; cursor:pointer; }
+  button.secondary { background:rgba(127,127,127,.18); color:var(--fg); }
+  button:disabled { opacity:.4; cursor:default; }
+  pre { font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; margin:8px 4px 0; white-space:pre-wrap; color:var(--muted); }
+</style>
+</head>
+<body>
+<header><h1>Mock Ome.tv</h1><span class="tag">local test page — not the real site</span></header>
+<div class="bar">
+  <button id="start">Start</button>
+  <button id="next" disabled>Next ▸</button>
+  <button id="stop" class="secondary" disabled>Stop</button>
+</div>
+<main>
+  <section class="card">
+    <h2>You (local preview from getUserMedia)</h2>
+    <video id="local" autoplay playsinline muted></video>
+    <pre id="localInfo">—</pre>
+  </section>
+  <section class="card">
+    <h2>Stranger (iframe with a real, unpatched RTCPeerConnection)</h2>
+    <iframe id="stranger" src="fake-stranger.html" allow="autoplay"></iframe>
+  </section>
+</main>
+<script src="mock-ometv.js"></script>
+</body>
+</html>

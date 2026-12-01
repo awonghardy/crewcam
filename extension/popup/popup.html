@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CrewCam</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="7.5" height="6.5" rx="1.8"/><rect x="13" y="4.5" width="7.5" height="6.5" rx="1.8"/><rect x="3.5" y="13" width="7.5" height="6.5" rx="1.8"/><rect x="13" y="13" width="7.5" height="6.5" rx="1.8"/></symbol>
+    <symbol id="i-spot" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="11" rx="2"/><rect x="3.5" y="16.5" width="4.5" height="4" rx="1.2"/><rect x="9.75" y="16.5" width="4.5" height="4" rx="1.2"/><rect x="16" y="16.5" width="4.5" height="4" rx="1.2"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></symbol>
+    <symbol id="i-mic-off" viewBox="0 0 24 24"><path d="M15 10V6a3 3 0 0 0-5.7-1.3M9 9v3a3 3 0 0 0 5.1 2.1"/><path d="M5.5 11.5a6.5 6.5 0 0 0 10.6 5M18.3 13.5c.1-.6.2-1.3.2-2M12 18v3M3.5 3.5l17 17"/></symbol>
+    <symbol id="i-cam" viewBox="0 0 24 24"><rect x="2.5" y="6" width="13" height="12" rx="3"/><path d="m15.5 10.5 5-3v9l-5-3"/></symbol>
+    <symbol id="i-cam-off" viewBox="0 0 24 24"><path d="M7.5 6h5a3 3 0 0 1 3 3v3.5m0 3a3 3 0 0 1-3 2.5h-7a3 3 0 0 1-3-3V9a3 3 0 0 1 1.3-2.5M15.5 10.5l5-3v9l-3-1.8M3 3l18 18"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9Z"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M6 12h12M12 6v12"/></symbol>
+  </defs>
+</svg>
+
+<header>
+  <img src="../icons/icon48.png" width="30" height="30" alt="">
+  <div class="htext">
+    <h1>CrewCam</h1>
+    <p id="sub">Not connected</p>
+  </div>
+  <i class="dot" id="dot"></i>
+</header>
+
+<section id="offPage" class="card center" hidden>
+  <p class="big">Open Ome.tv to start a crew.</p>
+  <p class="muted" id="offPageHint">CrewCam works on ome.tv (and the local mock test page).</p>
+  <button class="btn primary" id="openOme">Open ome.tv</button>
+</section>
+
+<main id="main" hidden>
+  <button class="btn primary xl" id="startBtn">Start crew</button>
+
+  <div class="warn" id="warnConfig" hidden>
+    The invite link still points to <b>YOUR-GITHUB-USERNAME</b>. Set <code>joinPageUrl</code> in config.js (see README).
+  </div>
+  <div class="warn" id="warnAudio" hidden>Click once anywhere on the Ome.tv page to enable crew audio.</div>
+  <div class="warn" id="warnErr" hidden></div>
+
+  <section class="card" id="inviteCard">
+    <div class="card-head">
+      <h2>Invite</h2>
+      <button class="link-btn" id="newRoom" title="Make a new link (old one stops working)"><svg><use href="#i-refresh"/></svg>New link</button>
+    </div>
+    <div class="invite">
+      <div class="qr" id="qr" aria-label="QR code for the invite link"></div>
+      <div class="invite-side">
+        <div class="code" id="roomCode">—</div>
+        <div class="url" id="linkText"></div>
+        <button class="btn" id="copyBtn"><svg><use href="#i-copy"/></svg><span>Copy link</span></button>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>People</h2><span class="muted" id="count"></span></div>
+    <ul id="people"><li class="empty">Start the crew, then share the link.</li></ul>
+  </section>
+
+  <section class="card">
+    <div class="setting">
+      <span>Layout</span>
+      <div class="segmented" id="layout" role="radiogroup">
+        <button data-mode="grid" role="radio"><svg><use href="#i-grid"/></svg>Grid</button>
+        <button data-mode="spotlight" role="radio"><svg><use href="#i-spot"/></svg>Spotlight</button>
+        <i class="seg-thumb"></i>
+      </div>
+    </div>
+    <div class="setting">
+      <span>Max people</span>
+      <div class="stepper">
+        <button id="maxMinus" aria-label="Fewer"><svg><use href="#i-minus"/></svg></button>
+        <b id="maxVal">6</b>
+        <button id="maxPlus" aria-label="More"><svg><use href="#i-plus"/></svg></button>
+      </div>
+    </div>
+    <div class="setting">
+      <span>Show names</span>
+      <label class="switch"><input type="checkbox" id="showNames"><i></i></label>
+    </div>
+    <div class="setting">
+      <span>Your name</span>
+      <input id="hostName" maxlength="24" placeholder="Me">
+    </div>
+  </section>
+</main>
+
+<script src="../vendor/qrcode.js"></script>
+<script src="popup.js"></script>
+</body>
+</html>
